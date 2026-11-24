@@ -887,6 +887,8 @@ static void ensureBuffer(ism_actionbuf_t * buf, int len) {
  * Put a byte array into the content
  */
 void ism_protocol_putByteArrayValue(ism_actionbuf_t * map, const char * str, int len) {
+    if (len < 0)
+        len = 0;
     ensureBuffer(map, len);
     ism_protocol_putSmallValue(map, len, S_ByteArray);
     memcpy(map->buf + map->used, str, len);
