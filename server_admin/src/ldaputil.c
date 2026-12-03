@@ -2137,8 +2137,8 @@ static char hexDigit(unsigned n) {
 }
 
 /*
- * Compute the extra length needed for JSON escapes of a string.
- * Control characters and the quote and backslash are escaped.
+ * Compute the extra length needed for hex escapes of an LDAP DN value (RFC 4514).
+ * Control characters and the DN special characters are escaped as \XX.
  * No mulitbyte characters are escaped.
  */
 XAPI int ism_admin_ldapHexExtraLen(char * str, int len) {
@@ -2150,8 +2150,9 @@ XAPI int ism_admin_ldapHexExtraLen(char * str, int len) {
             if (ch == '"' || ch == '\\' || ch == ',' || ch == '#' || ch == '+'
                     || ch == '<' || ch == '>' || ch == ';' || ch == ' ')
                 extra += 2;
-        } else
-            return -1;
+        } else {
+            extra += 2;   /* Control character is escaped as \XX */
+        }
     }
     return extra;
 }
@@ -2167,16 +2168,13 @@ XAPI void ism_admin_ldapHexEscape(char ** new, char * from, int len) {
     char *to = *new;
     for (i = 0; i < len; i++) {
         uint8_t ch = (uint8_t) *from++;
-        if (ch >= ' ') {
-            if (ch == '"' || ch == '\\' || ch == ',' || ch == '#' || ch == '+'
-                    || ch == '<' || ch == '>' || ch == ';' || ch == ' ') {
-                *to++ = '\\';
-                *to++ = hexDigit(ch / 0x10);
-                *to++ = hexDigit(ch % 0x10);
-
-            } else {
-                *to++ = ch;
-            }
+        if (ch < ' ' || ch == '"' || ch == '\\' || ch == ',' || ch == '#' || ch == '+'
+                || ch == '<' || ch == '>' || ch == ';' || ch == ' ') {
+            *to++ = '\\';
+            *to++ = hexDigit(ch / 0x10);
+            *to++ = hexDigit(ch % 0x10);
+        } else {
+            *to++ = ch;
         }
     }
 }
@@ -2193,8 +2191,9 @@ XAPI int ism_admin_ldapSearchFilterExtra(char * str) {
             if (ch == '!' || ch == '&' || ch == '*' || ch == ':' || ch == '|'
                     || ch == '~' || ch == '(' || ch == ')' || ch == '\\')
                 extra += 2;
-        } else
-            return -1;
+        } else {
+            extra += 2;   /* Control character is escaped as \XX */
+        }
     }
     return extra;
 }
@@ -2209,15 +2208,13 @@ XAPI void ism_admin_ldapSearchFilterEscape(char ** new, char * from, int len) {
     char *to = *new;
     for (i = 0; i < len; i++) {
         uint8_t ch = (uint8_t) *from++;
-        if (ch >= ' ') {
-            if (ch == '!' || ch == '&' || ch == '*' || ch == ':' || ch == '|'
-                    || ch == '~' || ch == '(' || ch == ')' || ch == '\\') {
-                *to++ = '\\';
-                *to++ = hexDigit(ch / 0x10);
-                *to++ = hexDigit(ch % 0x10);
-            } else {
-                *to++ = ch;
-            }
+        if (ch < ' ' || ch == '!' || ch == '&' || ch == '*' || ch == ':' || ch == '|'
+                || ch == '~' || ch == '(' || ch == ')' || ch == '\\') {
+            *to++ = '\\';
+            *to++ = hexDigit(ch / 0x10);
+            *to++ = hexDigit(ch % 0x10);
+        } else {
+            *to++ = ch;
         }
     }
     *to = '\0';

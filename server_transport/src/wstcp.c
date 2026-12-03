@@ -106,6 +106,11 @@ int ism_proxy_getLicensedUsage(void);
 #endif
 
 /*
+ * Maximum HTTP body size accepted (same limit as enforced in ism_transport_frameHttpData)
+ */
+#define MAX_HTTP_CONTENT_LEN (16*1024*1024)
+
+/*
  * WebSockets frame structure during parse
  */
 typedef struct ws_frame_t {
@@ -2355,7 +2360,7 @@ static int continueRequest(ism_transport_t * transport, char * buffer, int len) 
         int rrc;
         int pos = transport->fobj->data_pos;
         int datalen = buf.used - pos - 4;
-        if (datalen < 0 || datalen >= 16*1024*1024) {
+        if (datalen < 0 || datalen >= MAX_HTTP_CONTENT_LEN) {
             return -1;
         }
         buf.buf[pos] = 0x93;   /* S_ByteArray + 3 */
@@ -2577,12 +2582,13 @@ static int  processHeader(ism_transport_t * transport, char * xkeyword, char * v
         /* Content length for POST and PUT */
         else if (!strcmp(keyword, "content-length")) {
             char * eos;
-            frame->content_len = strtoul(value, &eos, 10);
-            if (*eos) {
+            unsigned long clen = strtoul(value, &eos, 10);
+            if (*eos || clen >= MAX_HTTP_CONTENT_LEN) {
                 ism_common_setError(ISMRC_HTTP_BadRequest);
                 wserror(transport, 400, "The HTTP content length is not valid", value, NULL);
                 return 400;
             }
+            frame->content_len = (int)clen;
             found = 1;
         }
 
